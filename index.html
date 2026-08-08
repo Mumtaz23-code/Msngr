@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Massanger</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        html, body {
+            height: 100%;
+            height: 100dvh;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #f0f2f5;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.15); opacity: 0.4; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+        .call-pulse {
+            animation: pulse-ring 2s infinite ease-in-out;
+        }
+        .app-screen {
+            display: none;
+        }
+        .app-screen.active-screen {
+            display: flex;
+        }
+    </style>
+</head>
+<body class="flex flex-col justify-between">
+
+    <!-- Initial Setup Modal -->
+    <div id="setup-modal" class="fixed inset-0 bg-black bg-opacity-70 z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div class="text-center">
+                <div class="w-16 h-16 bg-emerald-100 text-[#00a884] rounded-full flex items-center justify-center text-3xl mx-auto mb-2 shadow-inner">
+                    <i class="fa-brands fa-whatsapp"></i>
+                </div>
+                <h2 class="text-xl font-bold text-gray-800">Welcome to Massanger</h2>
+                <p class="text-xs text-gray-500 mt-1">Enter your profile name, account number, and permanent 3-digit PIN.</p>
+            </div>
+            
+            <div class="space-y-3">
+                <div>
+                    <label class="text-xs font-semibold text-gray-700 block mb-1">Profile Name:</label>
+                    <input type="text" id="modal-name-input" placeholder="e.g. Mohamed issa Ismail" 
+                        class="w-full border rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#00a884] text-sm bg-gray-50">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-gray-700 block mb-1">Account Number:</label>
+                    <input type="tel" id="modal-phone-input" placeholder="e.g. +254 798 817105" 
+                        class="w-full border rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#00a884] text-sm bg-gray-50">
+                </div>
+                
+                <!-- Security Code and Agree Button Row -->
+                <div class="flex items-center space-x-2 pt-1">
+                    <div class="w-32 shrink-0">
+                        <label class="text-[10px] font-semibold text-red-600 block mb-1">Permanent 3-Digit PIN:</label>
+                        <input type="password" id="modal-pin-input" maxlength="3" placeholder="***" autocomplete="new-password"
+                            class="w-full border border-red-300 rounded-lg px-3 py-2.5 text-center font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-[#00a884] text-sm bg-red-50 text-red-700 [-webkit-text-security:disc]">
+                    </div>
+                    <div class="flex-1">
+                        <label class="text-[10px] font-semibold text-transparent block mb-1">&nbsp;</label>
+                        <button onclick="submitModalProfile()" class="w-full bg-[#00a884] text-white font-bold py-2.5 rounded-lg hover:bg-[#01755f] transition shadow-md text-xs">
+                            Agree and Continue
+                        </button>
+                    </div>
+                </div>
+                <p class="text-[10px] text-gray-400 text-center italic">Warning: The 3-digit PIN is permanently linked to your account number. If forgotten, access to that number will be blocked forever.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- System Security Lockdown Fullscreen Screen -->
+    <div id="lockdown-screen" class="fixed inset-0 bg-red-900 z-[100] flex flex-col items-center justify-center p-6 text-white text-center hidden">
+        <div class="w-24 h-24 bg-red-700 rounded-full flex items-center justify-center text-5xl mb-4 shadow-2xl animate-bounce">
+            <i class="fa-solid fa-lock"></i>
+        </div>
+        <h1 class="text-3xl font-bold tracking-wide mb-2">SYSTEM LOCKED DOWN</h1>
+        <p class="text-red-200 text-sm max-w-md mb-6">Security breach detected! This account number is strictly and permanently bound to its original 3-digit security PIN in the database. The PIN entered was incorrect. If you forgot your PIN, this account number cannot be accessed.</p>
+        <div class="bg-red-800 border border-red-600 rounded-xl p-4 text-xs max-w-sm text-red-100 font-mono">
+            Error Code: AUTH_PIN_PERMANENT_LOCKOUT<br>
+            Status: Account number restricted permanently.
+        </div>
+        <button onclick="resetSystemLockdown()" class="mt-8 bg-white text-red-900 font-bold px-6 py-2.5 rounded-lg shadow-lg hover:bg-red-50 transition text-xs uppercase tracking-wider">
+            Reset App & Try Different Number
+        </button>
+    </div>
+
+    <!-- Incoming Call Ringing Modal (FullScreen Overlay) -->
+    <div id="incoming-call-modal" class="fixed inset-0 bg-slate-900 bg-opacity-95 z-50 flex flex-col items-center justify-between p-8 text-white hidden">
+        <div class="text-center pt-12 space-y-2">
+            <p class="text-xs uppercase tracking-widest text-emerald-400 font-semibold"><i id="incoming-call-type-icon" class="fa-solid fa-phone-volume animate-bounce"></i> <span id="incoming-call-title-text">Massanger Incoming Call</span></p>
+            <h2 id="incoming-caller-name" class="text-3xl font-bold">Caller Name</h2>
+            <p id="incoming-caller-phone" class="text-sm text-slate-400">+000 000 000</p>
+        </div>
+        <div class="my-auto">
+            <div class="w-32 h-32 bg-emerald-600 rounded-full flex items-center justify-center text-5xl font-bold shadow-2xl call-pulse border-4 border-emerald-400">
+                <span id="incoming-caller-avatar-text">?</span>
+            </div>
+        </div>
+        <div class="flex space-x-12 pb-8">
+            <button onclick="rejectIncomingCall()" class="w-16 h-16 bg-red-600 rounded-full flex items-center justify-center text-xl shadow-lg hover:bg-red-700 transition transform hover:scale-110" title="Decline">
+                <i class="fa-solid fa-phone-slash"></i>
+            </button>
+            <button onclick="acceptIncomingCall()" class="w-16 h-16 bg-emerald-500 rounded-full flex items-center justify-center text-xl shadow-lg hover:bg-emerald-600 transition transform hover:scale-110" title="Accept">
+                <i id="accept-call-icon" class="fa-solid fa-phone"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Active Ongoing Call Modal -->
+    <div id="active-call-modal" class="fixed inset-0 bg-slate-900 bg-opacity-95 z-50 flex flex-col items-center justify-between p-8 text-white hidden">
+        <div class="text-center pt-12 space-y-2 z-10">
+            <p id="call-status-label" class="text-xs uppercase tracking-widest text-emerald-400 font-semibold">Calling...</p>
+            <h2 id="active-caller-name" class="text-2xl font-bold">Contact Name</h2>
+            <p id="call-timer" class="text-sm text-slate-400 font-mono">00:00</p>
+        </div>
+
+        <div id="video-container" class="absolute inset-0 bg-black flex items-center justify-center hidden">
+            <video id="remote-video" autoplay playsinline class="w-full h-full object-cover"></video>
+            <video id="local-video" autoplay playsinline muted class="absolute bottom-24 right-4 w-28 h-40 object-cover rounded-xl border-2 border-white shadow-2xl bg-slate-800"></video>
+        </div>
+
+        <div id="audio-avatar-wrapper" class="my-auto z-10">
+            <div class="w-32 h-32 bg-slate-700 rounded-full flex items-center justify-center text-5xl font-bold shadow-2xl border-4 border-slate-600 overflow-hidden">
+                <span id="active-caller-avatar-text">?</span>
+            </div>
+        </div>
+
+        <audio id="remote-audio" autoplay></audio>
+
+        <div class="flex space-x-6 pb-8 items-center z-10">
+            <button onclick="toggleMuteCall()" id="mute-btn" class="w-12 h-12 bg-slate-700 rounded-full flex items-center justify-center text-lg shadow hover:bg-slate-600 transition" title="Mute">
+                <i class="fa-solid fa-microphone"></i>
+            </button>
+            <button onclick="toggleVideoCallStream()" id="video-toggle-btn" class="w-12 h-12 bg-slate-700 rounded-full flex items-center justify-center text-lg shadow hover:bg-slate-600 transition hidden" title="Toggle Video">
+                <i class="fa-solid fa-video"></i>
+            </button>
+            <button onclick="endActiveCall()" class="w-16 h-16 bg-red-600 rounded-full flex items-center justify-center text-xl shadow-lg hover:bg-red-700 transition transform hover:scale-110" title="End Call">
+                <i class="fa-solid fa-phone-slash"></i>
+            </button>
+            <button onclick="toggleSpeakerCall()" id="speaker-btn" class="w-12 h-12 bg-slate-700 rounded-full flex items-center justify-center text-lg shadow hover:bg-slate-600 transition" title="Speaker">
+                <i class="fa-solid fa-volume-high"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Header Bar -->
+    <header class="bg-[#00a884] text-white p-3.5 flex justify-between items-center shadow-md shrink-0 z-30">
+        <div class="flex items-center space-x-3">
+            <div id="back-to-chats-btn" class="text-white text-xl cursor-pointer hidden mr-1" onclick="navigateToScreen('screen-chats')">
+                <i class="fa-solid fa-arrow-left"></i>
+            </div>
+            <h1 class="font-bold text-lg tracking-wide">Massanger</h1>
+        </div>
+        <div class="flex items-center space-x-4 relative">
+            <button onclick="navigateToScreen('screen-settings')" class="text-white text-xl focus:outline-none hover:opacity-80" title="Settings">
+                <i class="fa-solid fa-ellipsis-vertical"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Multi-Screen Container -->
+    <div class="flex-1 flex overflow-hidden max-w-6xl w-full mx-auto bg-white shadow-lg relative">
+        
+        <!-- SCREEN 1: Chats & Contact List Screen -->
+        <div id="screen-chats" class="app-screen active-screen w-full h-full flex-col bg-white absolute inset-0 z-10">
+            <div class="p-2.5 bg-white border-b flex items-center space-x-2 shrink-0">
+                <div class="flex-1 bg-[#f0f2f5] rounded-lg flex items-center px-3 py-1.5 space-x-2">
+                    <i class="fa-solid fa-magnifying-glass text-gray-400 text-xs"></i>
+                    <input type="text" id="contact-search" placeholder="Search or start new chat" class="bg-transparent focus:outline-none text-xs w-full">
+                </div>
+            </div>
+
+            <!-- Add Contact Full Screen View -->
+            <div id="add-contact-box" class="absolute inset-0 bg-white z-40 flex flex-col hidden">
+                <div class="bg-[#00a884] text-white p-4 flex items-center space-x-4 shrink-0 shadow">
+                    <button onclick="toggleAddContactBox()" class="text-xl focus:outline-none">
+                        <i class="fa-solid fa-arrow-left"></i>
+                    </button>
+                    <h2 class="text-lg font-bold">Start New Chat / Add Contact</h2>
+                </div>
+                <div class="p-6 max-w-md w-full mx-auto space-y-4 my-auto">
+                    <div class="w-16 h-16 bg-emerald-100 text-[#00a884] rounded-full flex items-center justify-center text-3xl mx-auto shadow-inner">
+                        <i class="fa-solid fa-address-book"></i>
+                    </div>
+                    <p class="text-xs text-center text-gray-500">Enter details to begin messaging instantly.</p>
+                    <div>
+                        <label class="text-xs font-semibold text-gray-700 block mb-1">Contact Name:</label>
+                        <input type="text" id="new-contact-name" placeholder="e.g. Jane Doe" class="w-full border rounded-lg px-3 py-2.5 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#00a884]">
+                    </div>
+                    <div>
+                        <label class="text-xs font-semibold text-gray-700 block mb-1">Phone Number:</label>
+                        <input type="tel" id="new-contact-phone" placeholder="e.g. +254 700 000000" class="w-full border rounded-lg px-3 py-2.5 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#00a884]">
+                    </div>
+                    <button onclick="saveContact()" class="w-full bg-[#00a884] text-white font-bold py-3 rounded-lg hover:bg-[#01755f] transition shadow-md text-sm">
+                        Start Chat
+                    </button>
+                </div>
+            </div>
+
+            <!-- Scrollable Chats/Conversations Container -->
+            <div id="chats-list" class="flex-1 overflow-y-auto divide-y divide-gray-100 relative"></div>
+
+            <div class="absolute bottom-6 right-6 z-30">
+                <button onclick="toggleAddContactBox()" class="w-14 h-14 bg-[#00a884] text-white rounded-full flex items-center justify-center shadow-xl hover:bg-[#01755f] transition transform hover:scale-105" title="New Chat">
+                    <i class="fa-solid fa-comment-dots text-xl"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- SCREEN 2: Active Chat Window Screen -->
+        <div id="screen-chat-room" class="app-screen w-full h-full flex-col bg-[#efeae2] absolute inset-0 z-20">
+            <div class="bg-[#f0f2f5] p-3 border-b flex items-center justify-between shrink-0 shadow-sm">
+                <div class="flex items-center space-x-3">
+                    <button onclick="navigateToScreen('screen-chats')" class="text-[#00a884] text-lg mr-1">
+                        <i class="fa-solid fa-arrow-left"></i>
+                    </button>
+                    <div id="active-peer-avatar" class="w-10 h-10 bg-gray-300 rounded-full flex items-center justify-center font-bold text-white text-sm overflow-hidden">?</div>
+                    <div>
+                        <h3 id="active-chat-name" class="font-bold text-sm text-gray-800">Select a chat</h3>
+                        <p id="active-chat-status" class="text-[10px] text-gray-500">online</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-3">
+                    <button onclick="startVideoCall()" class="text-[#00a884] hover:text-[#01755f] text-lg px-1.5" title="Video Call">
+                        <i class="fa-solid fa-video"></i>
+                    </button>
+                    <button onclick="startAudioCall()" id="call-btn" class="text-[#00a884] hover:text-[#01755f] text-lg px-1.5" title="Voice Call">
+                        <i class="fa-solid fa-phone"></i>
+                    </button>
+                    <button onclick="deleteActiveContact()" id="delete-chat-btn" class="text-xs text-red-500 hover:text-red-700 font-medium pl-1">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="messages-container" class="flex-1 p-4 overflow-y-auto space-y-2 bg-[#efeae2]">
+                <div class="flex flex-col items-center justify-center h-full text-center text-gray-400 select-none">
+                    <div class="w-16 h-16 bg-emerald-100 text-[#00a884] rounded-full flex items-center justify-center text-2xl mb-2 shadow-inner">
+                        <i class="fa-brands fa-whatsapp"></i>
+                    </div>
+                    <p class="text-sm font-medium text-gray-600">Massanger Classic Clone</p>
+                </div>
+            </div>
+
+            <div id="recording-alert" class="px-4 py-2 bg-red-50 text-red-600 text-xs flex items-center justify-between hidden shrink-0 border-t">
+                <span><i class="fa-solid fa-circle-dot animate-pulse"></i> Recording voice... Release to send.</span>
+            </div>
+
+            <!-- Chat Input Bar -->
+            <div class="bg-[#f0f2f5] px-2 py-2 flex items-end space-x-1.5 shrink-0 border-t z-30">
+                <div class="flex-1 bg-white rounded-2xl flex items-end px-3 py-1.5 space-x-2 shadow-sm border">
+                    <span class="text-gray-400 text-base cursor-pointer mb-1"><i class="fa-regular fa-face-smile"></i></span>
+                    <textarea id="message-input" rows="1" placeholder="Type unlimited text message..." class="flex-1 bg-transparent focus:outline-none text-sm text-gray-800 min-w-0 resize-none max-h-48 py-1 transition-all duration-200"></textarea>
+                    
+                    <div class="flex items-center space-x-2 mb-1">
+                        <button type="button" onclick="toggleExpandTextarea()" id="expand-textarea-btn" class="text-gray-400 hover:text-gray-600 text-sm cursor-pointer" title="Expand / Minimize Box">
+                            <i id="expand-icon" class="fa-solid fa-chevron-up"></i>
+                        </button>
+                        <span onclick="document.getElementById('media-file-input').click()" class="text-gray-400 hover:text-gray-600 text-base cursor-pointer"><i class="fa-solid fa-paperclip"></i></span>
+                        <span onclick="document.getElementById('camera-file-input').click()" class="text-gray-400 hover:text-gray-600 text-base cursor-pointer"><i class="fa-solid fa-camera"></i></span>
+                    </div>
+                    
+                    <input type="file" id="media-file-input" class="hidden" accept="image/*,video/*" onchange="handleMediaUpload(event)">
+                    <input type="file" id="camera-file-input" class="hidden" accept="image/*" capture="environment" onchange="handleMediaUpload(event)">
+                </div>
+                <div id="action-btn" class="bg-black text-white w-11 h-11 rounded-full flex items-center justify-center shadow select-none cursor-pointer shrink-0 touch-none mb-0.5" title="Hold to Record Voice"><i id="action-icon" class="fa-solid fa-microphone text-sm"></i></div>
+            </div>
+        </div>
+
+        <!-- SCREEN 3: Settings Screen -->
+        <div id="screen-settings" class="app-screen w-full h-full flex-col bg-white absolute inset-0 z-30">
+            <div class="bg-[#00a884] text-white p-4 flex items-center space-x-4">
+                <button onclick="navigateToScreen('screen-chats')" class="text-xl focus:outline-none">
+                    <i class="fa-solid fa-arrow-left"></i>
+                </button>
+                <h2 class="text-lg font-bold">Settings</h2>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto divide-y">
+                <div onclick="switchUserSession()" class="p-4 flex items-center space-x-4 hover:bg-gray-100 cursor-pointer">
+                    <div id="settings-avatar" class="w-12 h-12 bg-gray-300 rounded-full flex items-center justify-center font-bold text-white text-lg overflow-hidden">
+                        ?
+                    </div>
+                    <div class="flex-1">
+                        <h3 id="settings-profile-name" class="font-bold text-gray-800 text-sm">Profile Name</h3>
+                        <p id="settings-profile-status" class="text-xs text-gray-500">Account Number</p>
+                    </div>
+                    <i class="fa-solid fa-qrcode text-[#00a884] text-xl"></i>
+                </div>
+
+                <div onclick="switchUserSession()" class="p-4 flex items-center space-x-4 hover:bg-red-50 cursor-pointer text-red-600">
+                    <i class="fa-solid fa-right-from-bracket w-6 text-center"></i>
+                    <div>
+                        <div class="text-sm font-medium">Switch Account Number</div>
+                        <div class="text-xs text-red-400">Log out and change phone identity (PIN verification required)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Firebase SDKs & App Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, deleteDoc, doc, setDoc, getDoc, onSnapshot, query, orderBy, serverTimestamp, limit } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCJgFXYxnkwbm2ZTyt8NobTZkgTwf4P3Aw",
+            authDomain: "alrahma-3ecad.firebaseapp.com",
+            databaseURL: "https://alrahma-3ecad-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "alrahma-3ecad",
+            storageBucket: "alrahma-3ecad.firebasestorage.app",
+            messagingSenderId: "90685362602",
+            appId: "1:90685362602:web:51f3bbaee2111feec35bd3",
+            measurementId: "G-9RPSJQXZHQ"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        let currentUser = { name: "", phone: "", avatar: "" };
+        let activePeerPhone = "";
+        let activePeerName = "";
+        let msgUnsubscribe = null;
+        let chatsUnsubscribe = null;
+        let mediaRec = null, audioChunks = [], isRecording = false;
+        let isTextareaExpanded = false;
+
+        function triggerVibration(duration = 200) {
+            if ("vibrate" in navigator) {
+                navigator.vibrate(duration);
+            }
+        }
+
+        function requestNotificationPermission() {
+            if ("Notification" in window && Notification.permission !== "granted") {
+                Notification.requestPermission();
+            }
+        }
+
+        function showDesktopNotification(title, body) {
+            if ("Notification" in window && Notification.permission === "granted") {
+                new Notification(title, { body: body, icon: "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/svgs/solid/comment.svg" });
+            }
+        }
+
+        // WebRTC variables
+        let peerConnection = null;
+        let localStream = null;
+        let callDocId = null;
+        let callUnsubscribe = null;
+        let callTimerInterval = null;
+        let callSeconds = 0;
+        let isMuted = false;
+        let isSpeakerOn = true;
+        let isVideoCallActive = false;
+
+        const servers = {
+            iceServers: [
+                { urls: ['stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] }
+            ]
+        };
+
+        const msgInput = document.getElementById('message-input');
+        const actionBtn = document.getElementById('action-btn');
+        const actionIcon = document.getElementById('action-icon');
+
+        window.navigateToScreen = (screenId) => {
+            document.querySelectorAll('.app-screen').forEach(screen => {
+                screen.classList.remove('active-screen');
+            });
+            document.getElementById(screenId).classList.add('active-screen');
+
+            const backBtn = document.getElementById('back-to-chats-btn');
+            if (screenId === 'screen-chats') {
+                backBtn.classList.add('hidden');
+                activePeerPhone = "";
+                if (msgUnsubscribe) {
+                    msgUnsubscribe();
+                    msgUnsubscribe = null;
+                }
+                renderChatConversations();
+            } else {
+                backBtn.classList.remove('hidden');
+            }
+        };
+
+        // Standardized helper to generate a strict, clean database key for each account number
+        function getPhoneKey(phone) {
+            return "num_" + String(phone || '').replace(/[^0-9]/g, "");
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            requestNotificationPermission();
+            signInAnonymously(auth).then(() => {
+                const phone = localStorage.getItem('wa_user_phone');
+                const name = localStorage.getItem('wa_user_name');
+                const avatar = localStorage.getItem('wa_user_avatar');
+                const savedPin = localStorage.getItem('wa_user_pin');
+
+                if (phone && name && savedPin) {
+                    const phoneKey = getPhoneKey(phone);
+                    const registryRef = doc(db, "wa_security_registry", phoneKey);
+
+                    // Re-verify stored local PIN against permanent Firebase registry
+                    getDoc(registryRef).then((snap) => {
+                        if (snap.exists() && snap.data().pin === savedPin) {
+                            currentUser = { phone, name, avatar: avatar || "" };
+                            refreshProfileUI();
+                            renderChatConversations();
+                            listenForIncomingCalls();
+                        } else {
+                            // Tampered or mismatched PIN stored locally
+                            localStorage.clear();
+                            document.getElementById('lockdown-screen').classList.remove('hidden');
+                        }
+                    }).catch((err) => {
+                        console.error("Verification error:", err);
+                        currentUser = { phone, name, avatar: avatar || "" };
+                        refreshProfileUI();
+                        renderChatConversations();
+                        listenForIncomingCalls();
+                    });
+                } else {
+                    document.getElementById('setup-modal').classList.remove('hidden');
+                }
+            });
+        });
+
+        window.submitModalProfile = async () => {
+            const name = document.getElementById('modal-name-input').value.trim();
+            const phone = document.getElementById('modal-phone-input').value.trim();
+            const pin = document.getElementById('modal-pin-input').value.trim();
+
+            if (!name || !phone || pin.length !== 3 || !/^\d{3}$/.test(pin)) {
+                alert("Please fill in your profile name, account number, and an exact 3-digit numeric PIN.");
+                return;
+            }
+
+            const phoneKey = getPhoneKey(phone);
+            if (phoneKey === "num_") {
+                alert("Please enter a valid account number containing digits.");
+                return;
+            }
+
+            const registryRef = doc(db, "wa_security_registry", phoneKey);
+
+            try {
+                const registrySnap = await getDoc(registryRef);
+
+                if (registrySnap.exists()) {
+                    const registeredPin = registrySnap.data().pin;
+                    // Strict permanent comparison between account number and PIN
+                    if (registeredPin !== pin) {
+                        triggerVibration([500, 200, 500]);
+                        document.getElementById('setup-modal').classList.add('hidden');
+                        document.getElementById('lockdown-screen').classList.remove('hidden');
+                        return;
+                    } else {
+                        // Correct PIN supplied for existing account number - update name if modified
+                        await setDoc(registryRef, { name: name }, { merge: true });
+                    }
+                } else {
+                    // First time registering this account number -> Permanently bind account number to PIN
+                    await setDoc(registryRef, {
+                        name: name,
+                        phone: phone,
+                        pin: pin,
+                        createdAt: serverTimestamp()
+                    });
+                }
+            } catch (err) {
+                console.error("Firebase Security Registry Error:", err);
+                alert("Network security verification error. Please check connection.");
+                return;
+            }
+
+            triggerVibration(150);
+            localStorage.setItem('wa_user_name', name);
+            localStorage.setItem('wa_user_phone', phone);
+            localStorage.setItem('wa_user_pin', pin);
+            currentUser.name = name;
+            currentUser.phone = phone;
+
+            document.getElementById('setup-modal').classList.add('hidden');
+            refreshProfileUI();
+            renderChatConversations();
+            listenForIncomingCalls();
+        };
+
+        window.resetSystemLockdown = () => {
+            localStorage.clear();
+            location.reload();
+        };
+
+        function refreshProfileUI() {
+            document.getElementById('settings-profile-name').textContent = currentUser.name;
+            document.getElementById('settings-profile-status').textContent = currentUser.phone;
+            const sAvatar = document.getElementById('settings-avatar');
+            if (currentUser.avatar) {
+                sAvatar.innerHTML = `<img src="${currentUser.avatar}" class="w-full h-full object-cover">`;
+            } else {
+                sAvatar.textContent = currentUser.name ? currentUser.name.substring(0, 2).toUpperCase() : "?";
+            }
+        }
+
+        window.switchUserSession = () => {
+            if (confirm("Do you want to switch your account number and re-enter credentials?")) {
+                localStorage.clear();
+                location.reload();
+            }
+        };
+
+        window.toggleAddContactBox = () => {
+            document.getElementById('add-contact-box').classList.toggle('hidden');
+        };
+
+        window.saveContact = async () => {
+            const name = document.getElementById('new-contact-name').value.trim();
+            const phone = document.getElementById('new-contact-phone').value.trim();
+            if (!name || !phone) {
+                alert("Please enter contact name and number.");
+                return;
+            }
+            if (!currentUser.phone) {
+                alert("Profile phone not set.");
+                return;
+            }
+
+            try {
+                await setDoc(doc(db, `users/${currentUser.phone}/contacts`, phone), {
+                    name: name,
+                    phone: phone,
+                    createdAt: serverTimestamp()
+                });
+
+                document.getElementById('new-contact-name').value = '';
+                document.getElementById('new-contact-phone').value = '';
+                toggleAddContactBox();
+                openChat(phone, name);
+            } catch (err) {
+                alert("Error starting chat/saving contact.");
+            }
+        };
+
+        // Dynamically build and render recent chat conversations based on who sent or received messages
+        function renderChatConversations(filterKeyword = "") {
+            if (!currentUser.phone) return;
+            if (chatsUnsubscribe) chatsUnsubscribe();
+
+            const chatsQuery = query(collection(db, "wa_chats"), orderBy("timestamp", "desc"));
+            
+            chatsUnsubscribe = onSnapshot(chatsQuery, async (snapshot) => {
+                const list = document.getElementById('chats-list');
+                list.innerHTML = '';
+
+                // Aggregate conversations by peer phone number
+                const conversationsMap = new Map();
+
+                snapshot.forEach(docSnap => {
+                    const data = docSnap.data();
+                    let peerPhone = "";
+                    let peerName = "";
+
+                    if (data.senderPhone === currentUser.phone) {
+                        peerPhone = data.recipientPhone;
+                        peerName = data.recipientName || data.recipientPhone;
+                    } else if (data.recipientPhone === currentUser.phone) {
+                        peerPhone = data.senderPhone;
+                        peerName = data.senderName || data.senderPhone;
+                    }
+
+                    if (peerPhone && peerPhone !== currentUser.phone) {
+                        if (!conversationsMap.has(peerPhone)) {
+                            conversationsMap.set(peerPhone, {
+                                phone: peerPhone,
+                                name: peerName,
+                                lastMessage: data.type === 'text' ? data.text : (data.type === 'image' ? '📷 Photo' : '🎤 Voice message'),
+                                timestamp: data.timestamp,
+                                unreadCount: (!data.read && data.recipientPhone === currentUser.phone && activePeerPhone !== peerPhone) ? 1 : 0
+                            });
+                        } else {
+                            if (!data.read && data.recipientPhone === currentUser.phone && activePeerPhone !== peerPhone) {
+                                conversationsMap.get(peerPhone).unreadCount += 1;
+                            }
+                        }
+                    }
+                });
+
+                let conversations = Array.from(conversationsMap.values());
+
+                if (filterKeyword) {
+                    conversations = conversations.filter(c => 
+                        c.name.toLowerCase().includes(filterKeyword) || c.phone.includes(filterKeyword)
+                    );
+                }
+
+                if (conversations.length === 0) {
+                    list.innerHTML = `<div class="p-8 text-center text-gray-400 text-xs"><i class="fa-solid fa-comment-dots text-2xl mb-1"></i><br>No chats yet. Tap the green button to start messaging!</div>`;
+                    return;
+                }
+
+                conversations.forEach(c => {
+                    const div = document.createElement('div');
+                    div.className = "p-3 hover:bg-gray-50 cursor-pointer flex items-center justify-between border-b relative";
+                    div.setAttribute('onclick', `openChat('${c.phone}', '${escapeHTML(c.name)}')`);
+                    
+                    const badgeHTML = c.unreadCount > 0 ? `<span class="bg-[#00a884] text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">${c.unreadCount}</span>` : '';
+
+                    div.innerHTML = `
+                        <div class="flex items-center space-x-3 pointer-events-none flex-1">
+                            <div class="w-12 h-12 bg-[#00a884] text-white rounded-full flex items-center justify-center font-bold text-sm">${c.name.substring(0,2).toUpperCase()}</div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between">
+                                    <h4 class="font-bold text-sm text-gray-800 truncate">${escapeHTML(c.name)}</h4>
+                                    ${badgeHTML}
+                                </div>
+                                <p class="text-xs text-gray-500 truncate">${escapeHTML(c.lastMessage)}</p>
+                            </div>
+                        </div>
+                    `;
+                    list.appendChild(div);
+                });
+            });
+        }
+
+        document.getElementById('contact-search').addEventListener('input', (e) => {
+            const keyword = e.target.value.toLowerCase().trim();
+            renderChatConversations(keyword);
+        });
+
+        window.openChat = async (phone, name) => {
+            activePeerPhone = phone;
+            activePeerName = name;
+            document.getElementById('active-chat-name').textContent = name;
+            document.getElementById('active-peer-avatar').textContent = name.substring(0, 2).toUpperCase();
+
+            loadMessages(phone);
+            navigateToScreen('screen-chat-room');
+        };
+
+        window.toggleExpandTextarea = () => {
+            isTextareaExpanded = !isTextareaExpanded;
+            const expandIcon = document.getElementById('expand-icon');
+            if (isTextareaExpanded) {
+                msgInput.style.height = '140px';
+                expandIcon.className = "fa-solid fa-chevron-down";
+            } else {
+                msgInput.style.height = 'auto';
+                expandIcon.className = "fa-solid fa-chevron-up";
+            }
+        };
+
+        msgInput.addEventListener('input', function() {
+            if (!isTextareaExpanded) {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+            }
+
+            if (msgInput.value.trim().length > 0) {
+                actionBtn.title = "Send Message";
+                actionIcon.className = "fa-solid fa-paper-plane text-sm";
+            } else {
+                actionBtn.title = "Hold to Record Voice";
+                actionIcon.className = "fa-solid fa-microphone text-sm";
+            }
+        });
+
+        actionBtn.addEventListener('click', (e) => {
+            if (msgInput.value.trim().length > 0) {
+                const text = msgInput.value.trim();
+                dispatchMsg({ text, type: 'text' });
+                msgInput.value = '';
+                msgInput.style.height = 'auto';
+                isTextareaExpanded = false;
+                document.getElementById('expand-icon').className = "fa-solid fa-chevron-up";
+                actionBtn.title = "Hold to Record Voice";
+                actionIcon.className = "fa-solid fa-microphone text-sm";
+            }
+        });
+
+        msgInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !isTextareaExpanded) {
+                e.preventDefault();
+                const text = msgInput.value.trim();
+                if (!text) return;
+                dispatchMsg({ text, type: 'text' });
+                msgInput.value = '';
+                msgInput.style.height = 'auto';
+                actionBtn.title = "Hold to Record Voice";
+                actionIcon.className = "fa-solid fa-microphone text-sm";
+            }
+        });
+
+        window.handleMediaUpload = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const r = new FileReader();
+            r.readAsDataURL(file);
+            r.onloadend = () => {
+                dispatchMsg({ text: r.result, type: file.type.startsWith('image/') ? 'image' : 'file' });
+            };
+            e.target.value = '';
+        };
+
+        async function dispatchMsg(payload) {
+            if (!activePeerPhone) return;
+            triggerVibration(50);
+            await addDoc(collection(db, "wa_chats"), {
+                ...payload,
+                senderName: currentUser.name,
+                senderPhone: currentUser.phone,
+                recipientPhone: activePeerPhone,
+                recipientName: activePeerName,
+                read: false,
+                timestamp: serverTimestamp()
+            });
+        }
+
+        async function startVoiceRecording() {
+            if (msgInput.value.trim().length > 0) return;
+            if (isRecording || !activePeerPhone) return;
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const options = { mimeType: 'audio/webm' };
+                mediaRec = new MediaRecorder(stream, MediaRecorder.isTypeSupported('audio/webm') ? options : {});
+                audioChunks = [];
+                
+                mediaRec.ondataavailable = ev => audioChunks.push(ev.data);
+                
+                mediaRec.onstop = () => {
+                    const blob = new Blob(audioChunks, { type: 'audio/webm' });
+                    const reader = new FileReader();
+                    reader.readAsDataURL(blob);
+                    reader.onloadend = () => {
+                        dispatchMsg({ text: reader.result, type: 'voice' });
+                    };
+                    stream.getTracks().forEach(track => track.stop());
+                };
+
+                mediaRec.start();
+                isRecording = true;
+                triggerVibration(100);
+                actionBtn.classList.replace('bg-black', 'bg-red-600');
+                document.getElementById('recording-alert').classList.remove('hidden');
+            } catch (err) {
+                alert("Microphone permission denied or not available.");
+            }
+        }
+
+        function stopVoiceRecording() {
+            if (!isRecording) return;
+            mediaRec.stop();
+            isRecording = false;
+            triggerVibration(50);
+            actionBtn.classList.replace('bg-red-600', 'bg-black');
+            document.getElementById('recording-alert').classList.add('hidden');
+        }
+
+        actionBtn.addEventListener('mousedown', (e) => {
+            if (msgInput.value.trim().length === 0) {
+                e.preventDefault();
+                startVoiceRecording();
+            }
+        });
+        window.addEventListener('mouseup', () => {
+            if (isRecording) stopVoiceRecording();
+        });
+
+        actionBtn.addEventListener('touchstart', (e) => {
+            if (msgInput.value.trim().length === 0) {
+                e.preventDefault();
+                startVoiceRecording();
+            }
+        }, { passive: false });
+
+        actionBtn.addEventListener('touchend', (e) => {
+            if (isRecording) {
+                e.preventDefault();
+                stopVoiceRecording();
+            }
+        }, { passive: false });
+
+        let lastMessageCount = 0;
+        function loadMessages(peerPhone) {
+            if (msgUnsubscribe) msgUnsubscribe();
+            const q = query(collection(db, "wa_chats"), orderBy("timestamp", "asc"));
+            msgUnsubscribe = onSnapshot(q, snap => {
+                const container = document.getElementById('messages-container');
+                container.innerHTML = '';
+                let found = false;
+                let currentSnapCount = 0;
+                
+                snap.forEach(docSnap => {
+                    const d = docSnap.data();
+                    const match = (d.senderPhone === currentUser.phone && d.recipientPhone === peerPhone) ||
+                                  (d.senderPhone === peerPhone && d.recipientPhone === currentUser.phone);
+                    if (match) {
+                        found = true;
+                        currentSnapCount++;
+                        const isMe = d.senderPhone === currentUser.phone;
+                        const div = document.createElement('div');
+                        div.className = `flex flex-col ${isMe ? 'items-end' : 'items-start'}`;
+                        let content = '';
+                        if (d.type === 'voice') {
+                            content = `<audio controls class="max-w-[220px] h-8"><source src="${d.text}"></audio>`;
+                        } else if (d.type === 'image') {
+                            content = `<img src="${d.text}" class="max-w-xs rounded mb-1 cursor-pointer" onclick="window.open('${d.text}')">`;
+                        } else {
+                            content = `<span class="text-sm whitespace-pre-wrap break-words">${escapeHTML(d.text)}</span>`;
+                        }
+                        
+                        const ticksIndicator = isMe ? `<span class="text-[10px] text-[#53bdeb] ml-1 select-none"><i class="fa-solid fa-check-double"></i></span>` : '';
+
+                        div.innerHTML = `<div class="max-w-xs md:max-w-md rounded-lg px-3 py-2 shadow ${isMe ? 'bg-[#d9fdd3] rounded-tr-none' : 'bg-white rounded-tl-none'} text-gray-800">
+                            ${content}
+                            <div class="text-right mt-0.5 leading-none">${ticksIndicator}</div>
+                        </div>`;
+                        container.appendChild(div);
+                    }
+                });
+
+                if (currentSnapCount > lastMessageCount && lastMessageCount !== 0) {
+                    triggerVibration(100);
+                    showDesktopNotification("New Message", "You received a new message.");
+                }
+                lastMessageCount = currentSnapCount;
+
+                if (!found) {
+                    container.innerHTML = `<div class="flex flex-col items-center justify-center h-full text-center text-gray-400"><p class="text-xs">No messages yet. Say hello!</p></div>`;
+                }
+                container.scrollTop = container.scrollHeight;
+            });
+        }
+
+        window.deleteActiveContact = async () => {
+            if (activePeerPhone && currentUser.phone) {
+                if (confirm("Delete this chat?")) {
+                    activePeerPhone = "";
+                    if (msgUnsubscribe) msgUnsubscribe();
+                    navigateToScreen('screen-chats');
+                }
+            }
+        };
+
+        function listenForIncomingCalls() {
+            if (!currentUser.phone) return;
+            const callsCol = collection(db, "wa_calls");
+            onSnapshot(callsCol, snap => {
+                snap.docChanges().forEach(change => {
+                    if (change.type === "added") {
+                        const callData = change.doc.data();
+                        if (callData.calleePhone === currentUser.phone && callData.status === 'ringing') {
+                            callDocId = change.doc.id;
+                            isVideoCallActive = callData.isVideo || false;
+                            
+                            triggerVibration([300, 200, 300]);
+                            const callTypeStr = isVideoCallActive ? "Video Call" : "Audio Call";
+                            showDesktopNotification(`Incoming ${callTypeStr}`, `${callData.callerName} is calling you.`);
+                            
+                            document.getElementById('incoming-call-title-text').textContent = `Massanger Incoming ${callTypeStr}`;
+                            document.getElementById('incoming-call-type-icon').className = isVideoCallActive ? "fa-solid fa-video animate-bounce" : "fa-solid fa-phone-volume animate-bounce";
+                            document.getElementById('accept-call-icon').className = isVideoCallActive ? "fa-solid fa-video" : "fa-solid fa-phone";
+
+                            document.getElementById('incoming-caller-name').textContent = callData.callerName;
+                            document.getElementById('incoming-caller-phone').textContent = callData.callerPhone;
+                            document.getElementById('incoming-caller-avatar-text').textContent = callData.callerName.substring(0, 2).toUpperCase();
+                            document.getElementById('incoming-call-modal').classList.remove('hidden');
+                        }
+                    }
+                });
+            });
+        }
+
+        window.startAudioCall = () => initiateCall(false);
+        window.startVideoCall = () => initiateCall(true);
+
+        async function initiateCall(isVideo) {
+            if (!activePeerPhone) return;
+            isVideoCallActive = isVideo;
+            callDocId = "call_" + [currentUser.phone, activePeerPhone].sort().join("_");
+            
+            document.getElementById('active-caller-name').textContent = activePeerName;
+            document.getElementById('active-caller-avatar-text').textContent = activePeerName.substring(0, 2).toUpperCase();
+            document.getElementById('call-status-label').textContent = "Calling...";
+            
+            if (isVideoCallActive) {
+                document.getElementById('video-container').classList.remove('hidden');
+                document.getElementById('audio-avatar-wrapper').classList.add('hidden');
+                document.getElementById('video-toggle-btn').classList.remove('hidden');
+            } else {
+                document.getElementById('video-container').classList.add('hidden');
+                document.getElementById('audio-avatar-wrapper').classList.remove('hidden');
+                document.getElementById('video-toggle-btn').classList.add('hidden');
+            }
+            document.getElementById('active-call-modal').classList.remove('hidden');
+
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideoCallActive });
+                if (isVideoCallActive) {
+                    document.getElementById('local-video').srcObject = localStream;
+                }
+            } catch (err) {
+                alert("Media device permissions required for calls.");
+                endActiveCall();
+                return;
+            }
+
+            peerConnection = new RTCPeerConnection(servers);
+            localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+
+            peerConnection.ontrack = event => {
+                if (isVideoCallActive) {
+                    document.getElementById('remote-video').srcObject = event.streams[0];
+                } else {
+                    document.getElementById('remote-audio').srcObject = event.streams[0];
+                }
+            };
+
+            const callerCandidatesCollection = collection(db, `wa_calls/${callDocId}/callerCandidates`);
+            peerConnection.onicecandidate = event => {
+                if (event.candidate) {
+                    addDoc(callerCandidatesCollection, event.candidate.toJSON());
+                }
+            };
+
+            const offer = await peerConnection.createOffer();
+            await peerConnection.setLocalDescription(offer);
+
+            const callData = {
+                callerPhone: currentUser.phone,
+                callerName: currentUser.name,
+                calleePhone: activePeerPhone,
+                offer: { type: offer.type, sdp: offer.sdp },
+                status: 'ringing',
+                isVideo: isVideoCallActive
+            };
+
+            await setDoc(doc(db, "wa_calls", callDocId), callData);
+
+            callUnsubscribe = onSnapshot(doc(db, "wa_calls", callDocId), async snapshot => {
+                const data = snapshot.data();
+                if (data && data.answer && !peerConnection.currentRemoteDescription) {
+                    const rdesc = new RTCSessionDescription(data.answer);
+                    await peerConnection.setRemoteDescription(rdesc);
+                    startCallTimer();
+                    document.getElementById('call-status-label').textContent = "Connected";
+                }
+                if (data && data.status === 'ended') {
+                    endActiveCall();
+                }
+            });
+
+            const calleeCandidatesCollection = collection(db, `wa_calls/${callDocId}/calleeCandidates`);
+            onSnapshot(calleeCandidatesCollection, snapshot => {
+                snapshot.docChanges().forEach(change => {
+                    if (change.type === 'added') {
+                        const candidate = new RTCIceCandidate(change.doc.data());
+                        peerConnection.addIceCandidate(candidate);
+                    }
+                });
+            });
+        }
+
+        window.acceptIncomingCall = async () => {
+            document.getElementById('incoming-call-modal').classList.add('hidden');
+            document.getElementById('active-caller-name').textContent = document.getElementById('incoming-caller-name').textContent;
+            document.getElementById('active-caller-avatar-text').textContent = document.getElementById('incoming-caller-avatar-text').textContent;
+            document.getElementById('call-status-label').textContent = "Connecting...";
+
+            if (isVideoCallActive) {
+                document.getElementById('video-container').classList.remove('hidden');
+                document.getElementById('audio-avatar-wrapper').classList.add('hidden');
+                document.getElementById('video-toggle-btn').classList.remove('hidden');
+            } else {
+                document.getElementById('video-container').classList.add('hidden');
+                document.getElementById('audio-avatar-wrapper').classList.remove('hidden');
+                document.getElementById('video-toggle-btn').classList.add('hidden');
+            }
+            document.getElementById('active-call-modal').classList.remove('hidden');
+
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideoCallActive });
+                if (isVideoCallActive) {
+                    document.getElementById('local-video').srcObject = localStream;
+                }
+            } catch (err) {
+                alert("Media access denied.");
+                rejectIncomingCall();
+                return;
+            }
+
+            peerConnection = new RTCPeerConnection(servers);
+            localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+
+            peerConnection.ontrack = event => {
+                if (isVideoCallActive) {
+                    document.getElementById('remote-video').srcObject = event.streams[0];
+                } else {
+                    document.getElementById('remote-audio').srcObject = event.streams[0];
+                }
+            };
+
+            const calleeCandidatesCollection = collection(db, `wa_calls/${callDocId}/calleeCandidates`);
+            peerConnection.onicecandidate = event => {
+                if (event.candidate) {
+                    addDoc(calleeCandidatesCollection, event.candidate.toJSON());
+                }
+            };
+
+            const callDocRef = doc(db, "wa_calls", callDocId);
+            const callSnapshot = await getDoc(callDocRef);
+            const callData = callSnapshot.data();
+
+            await peerConnection.setRemoteDescription(new RTCSessionDescription(callData.offer));
+            const answer = await peerConnection.createAnswer();
+            await peerConnection.setLocalDescription(answer);
+
+            await setDoc(callDocRef, { answer: { type: answer.type, sdp: answer.sdp }, status: 'connected' }, { merge: true });
+            startCallTimer();
+            document.getElementById('call-status-label').textContent = "Connected";
+
+            const callerCandidatesCollection = collection(db, `wa_calls/${callDocId}/callerCandidates`);
+            onSnapshot(callerCandidatesCollection, snapshot => {
+                snapshot.docChanges().forEach(change => {
+                    if (change.type === 'added') {
+                        const candidate = new RTCIceCandidate(change.doc.data());
+                        peerConnection.addIceCandidate(candidate);
+                    }
+                });
+            });
+
+            callUnsubscribe = onSnapshot(callDocRef, snapshot => {
+                const data = snapshot.data();
+                if (data && data.status === 'ended') {
+                    endActiveCall();
+                }
+            });
+        };
+
+        window.rejectIncomingCall = async () => {
+            document.getElementById('incoming-call-modal').classList.add('hidden');
+            if (callDocId) {
+                await setDoc(doc(db, "wa_calls", callDocId), { status: 'ended' }, { merge: true });
+            }
+            callDocId = null;
+        };
+
+        window.endActiveCall = async () => {
+            if (callDocId) {
+                try {
+                    await setDoc(doc(db, "wa_calls", callDocId), { status: 'ended' }, { merge: true });
+                } catch(e) {}
+            }
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+                localStream = null;
+            }
+            if (callUnsubscribe) {
+                callUnsubscribe();
+                callUnsubscribe = null;
+            }
+            clearInterval(callTimerInterval);
+            callSeconds = 0;
+            document.getElementById('call-timer').textContent = "00:00";
+            document.getElementById('incoming-call-modal').classList.add('hidden');
+            document.getElementById('active-call-modal').classList.add('hidden');
+            document.getElementById('video-container').classList.add('hidden');
+            document.getElementById('video-toggle-btn').classList.add('hidden');
+            callDocId = null;
+            isVideoCallActive = false;
+        };
+
+        function startCallTimer() {
+            callSeconds = 0;
+            clearInterval(callTimerInterval);
+            callTimerInterval = setInterval(() => {
+                callSeconds++;
+                const mins = String(Math.floor(callSeconds / 60)).padStart(2, '0');
+                const secs = String(callSeconds % 60).padStart(2, '0');
+                document.getElementById('call-timer').textContent = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        window.toggleMuteCall = () => {
+            if (!localStream) return;
+            isMuted = !isMuted;
+            localStream.getAudioTracks().forEach(track => track.enabled = !isMuted);
+            const muteBtn = document.getElementById('mute-btn');
+            muteBtn.className = isMuted ? "w-12 h-12 bg-red-600 rounded-full flex items-center justify-center text-lg shadow hover:bg-red-700 transition" : "w-12 h-12 bg-slate-700 rounded-full flex items-center justify-center text-lg shadow hover:bg-slate-600 transition";
+        };
+
+        window.toggleVideoCallStream = () => {
+            if (!localStream) return;
+            const videoTrack = localStream.getVideoTracks()[0];
+            if (videoTrack) {
+                videoTrack.enabled = !videoTrack.enabled;
+                const vBtn = document.getElementById('video-toggle-btn');
+                vBtn.className = !videoTrack.enabled ? "w-12 h-12 bg-red-600 rounded-full flex items-center justify-center text-lg shadow hover:bg-red-700 transition" : "w-12 h-12 bg-slate-700 rounded-full flex items-center justify-center text-lg shadow hover:bg-slate-600 transition";
+            }
+        };
+
+        window.toggleSpeakerCall = () => {
+            isSpeakerOn = !isSpeakerOn;
+            const remoteAudio = document.getElementById('remote-audio');
+            remoteAudio.muted = !isSpeakerOn;
+            const speakerBtn = document.getElementById('speaker-btn');
+            speakerBtn.className = !isSpeakerOn ? "w-12 h-12 bg-red-600 rounded-full flex items-center justify-center text-lg shadow hover:bg-red-700 transition" : "w-12 h-12 bg-slate-700 rounded-full flex items-center justify-center text-lg shadow hover:bg-slate-600 transition";
+        };
+
+        function escapeHTML(str) {
+            return (str || '').replace(/[&<>'"]/g, t => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[t]));
+        }
+    </script>
+</body>
+</html>
